@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waroeng Emak Simulator - Pro Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; }
+        .card { background: white; border-radius: 1.25rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .btn-action { transition: all 0.2s; transform: scale(1); }
+        .btn-action:hover { transform: scale(1.02); }
+        .btn-action:active { transform: scale(0.98); }
+        .stat-card { border-bottom: 4px solid #059669; }
+        .bg-gradient-emak { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+        .event-card { border-left: 6px solid #f59e0b; animation: slideIn 0.4s ease-out; }
+        @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-3 md:p-6">
+    <div id="app" class="max-w-3xl mx-auto">
+        <!-- Header Info -->
+        <div class="flex flex-wrap justify-between items-end gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-extrabold text-emerald-900 tracking-tight">Waroeng Emak <span class="text-emerald-500">Pro</span></h1>
+                <div class="flex items-center gap-2 mt-1">
+                    <span id="day-display" class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold uppercase">Hari ke-1</span>
+                    <span id="level-tag" class="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-xs font-bold uppercase">Level 1: Kaki Lima</span>
+                </div>
+            </div>
+            <div class="bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">Kas Warung</p>
+                <p id="money-display" class="text-xl font-black text-emerald-600">Rp500.000</p>
+            </div>
+        </div>
+
+        <!-- Dashboard Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
+            <div class="card p-3 stat-card">
+                <p class="text-[10px] font-bold text-slate-400">RATING</p>
+                <p id="rating-display" class="text-lg font-bold text-slate-700">⭐ 0.0</p>
+            </div>
+            <div class="card p-3 stat-card" style="border-color: #3b82f6;">
+                <p class="text-[10px] font-bold text-slate-400">KONDISI</p>
+                <p id="condition-display" class="text-sm font-bold text-blue-600 leading-tight">Memuat...</p>
+            </div>
+            <div class="card p-3 stat-card" style="border-color: #f59e0b;">
+                <p class="text-[10px] font-bold text-slate-400">STATUS STOK</p>
+                <p id="stok-summary" class="text-xs font-bold text-slate-700">Belum belanja</p>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div id="main-content" class="card p-5 md:p-8 min-h-[450px] relative overflow-hidden">
+            <!-- Content will be injected here -->
+        </div>
+
+        <!-- Badges -->
+        <div class="mt-6">
+            <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">Pencapaian Warung</h3>
+            <div id="badge-container" class="flex flex-wrap gap-2"></div>
+        </div>
+    </div>
+
+    <script>
+        const conditions = [
+            { id: "cerah", name: "Cerah & Adem", icon: "🌤️", tip: "Cuaca sempurna! Orang-orang senang keluar rumah." },
+            { id: "mendung", name: "Mendung Kelabu", icon: "☁️", tip: "Dingin begini, mie kuah pasti laku keras!" },
+            { id: "panas", name: "Panas Terik", icon: "☀️", tip: "Haus! Pastikan stok teh dan kopi dingin melimpah." },
+            { id: "proyek", name: "Pembangunan Proyek", icon: "🚧", tip: "Pekerja butuh nasi porsi kuli. Siapkan banyak beras!" },
+            { id: "banjir", name: "Banjir Sekitar", icon: "🌊", tip: "Akses sulit, pembeli mungkin berkurang drastis." },
+            { id: "acara", name: "Acara Hajatan", icon: "🎉", tip: "Ramai orang lewat! Peluang emas raup cuan." }
+        ];
+
+        const marketItems = {
+            beras: { name: "Beras", price: 12000, unit: "kg" },
+            ayam: { name: "Ayam", price: 30000, unit: "kg" },
+            mie: { name: "Mie Instan", price: 3000, unit: "bks" },
+            teh: { name: "Teh Celup", price: 1000, unit: "sachet" },
+            kopi: { name: "Bubuk Kopi", price: 2000, unit: "sachet" }
+        };
+
+        const upgradeLevels = [
+            { level: 1, name: "Kaki Lima", cost: 0, bonusRat: 0, desc: "Awal perjuangan di pinggir jalan." },
+            { level: 2, name: "Tenda Nyaman", cost: 150000, bonusRat: 0.2, desc: "Pake tenda biar pelanggan gak kepanasan." },
+            { level: 3, name: "Kedai Kayu", cost: 350000, bonusRat: 0.3, desc: "Dinding kayu dan lampu terang, makin estetik." },
+            { level: 4, name: "Waroeng Modern", cost: 750000, bonusRat: 0.5, desc: "Sudah ada kipas angin dan kursi empuk." },
+            { level: 5, name: "Resto Viral", cost: 1500000, bonusRat: 0.8, desc: "Jadi tempat hits di kota! Pelanggan ngantre." }
+        ];
+
+        let state = {
+            day: 1,
+            money: 500000,
+            level: 1,
+            rating: 0.0,
+            condition: "Cerah & Adem",
+            inventory: { beras: 0, ayam: 0, mie: 0, teh: 0, kopi: 0 },
+            prices: { nasiAyam: 15000, mieKuah: 10000, minuman: 5000 },
+            badges: [],
+            totalSales: 0,
+            spoiledMessage: false,
+            activeEventId: null,
+            nextRatingUpdateDay: Math.floor(Math.random() * 2) + 2,
+            lastMorningSpending: 0,
+            consequenceMsg: ""
+        };
+
+        const events = [
+            { 
+                id: 1, 
+                title: "Lalat Nakal", 
+                q: "Ada lalat masuk ke piring pelanggan! Reaksi Emak?", 
+                options: [
+                    { t: "Ganti Baru & Gratis", cost: 0, rat: 0.5, info: "Pelanggan senang, rating naik drastis!" },
+                    { t: "Minta Maaf Saja", cost: 0, rat: -0.2, info: "Pelanggan kecewa karena tetap bayar." },
+                    { t: "Salurkan Pelanggan", cost: 0, rat: -0.8, info: "Rating jeblok! Emak dibilang galak." }
+                ], frequency: 0.3 
+            },
+            { 
+                id: 3, 
+                title: "Cabe Mahal!", 
+                q: "Harga cabe meroket tajam! Apa strategi Emak?", 
+                options: [
+                    { t: "Kurangi Porsi Cabe", cost: 0, rat: -0.1, info: "Pelanggan kurang puas, rating turun tipis." },
+                    { t: "Porsi Normal (Rugi)", cost: 15000, rat: 0.4, info: "Kas berkurang, tapi pelanggan makin setia!" },
+                    { t: "Ganti Cabe Bubuk", cost: 0, rat: -0.5, info: "Rasa berubah, pelanggan banyak yang kecewa." }
+                ], frequency: 0.3 
+            },
+            { 
+                id: "vlogger", 
+                title: "Food Vlogger!", 
+                q: "Ada Vlogger mau review, tapi minta makan gratis.", 
+                options: [
+                    { t: "Kasih Porsi Sultan", cost: 10000, rat: 0.6, info: "Viral! Rating naik pesat.", action: "vking" },
+                    { t: "Sesuai Standar", cost: 0, rat: 0.1, info: "Vlogger oke saja, rating naik dikit." }
+                ], frequency: 0.15 
+            },
+            { 
+                id: "kucing", 
+                title: "Kucing Liar!", 
+                q: "Kucing mencuri sepotong ayam di dapur!", 
+                options: [
+                    { t: "Ikhlaskan Saja", cost: 0, rat: 0.1, action: 'steal_chicken', info: "Pahala Mak! Tapi stok ayam berkurang 1." }
+                ], frequency: 0.2 
+            }
+        ];
+
+        function addBadge(icon, title, desc) {
+            if (state.badges.includes(title)) return;
+            state.badges.push(title);
+            const container = document.getElementById('badge-container');
+            container.innerHTML += `
+                <div class="bg-white px-3 py-2 rounded-xl border border-emerald-100 flex items-center gap-2 shadow-sm animate-bounce">
+                    <span class="text-lg">${icon}</span>
+                    <div class="leading-none">
+                        <p class="text-[10px] font-black">${title}</p>
+                        <p class="text-[8px] text-slate-400">${desc}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateUI() {
+            document.getElementById('day-display').innerText = `Hari ke-${state.day}`;
+            document.getElementById('money-display').innerText = `Rp${state.money.toLocaleString()}`;
+            document.getElementById('rating-display').innerText = `⭐ ${state.rating.toFixed(1)}`;
+            
+            const cond = conditions.find(c => c.name === state.condition);
+            if (cond) {
+                document.getElementById('condition-display').innerText = `${cond.icon} ${cond.name}`;
+            }
+
+            const invKeys = Object.keys(state.inventory);
+            const totalInv = invKeys.reduce((sum, key) => sum + state.inventory[key], 0);
+            document.getElementById('stok-summary').innerText = totalInv > 0 ? "Stok tersedia" : "Kosong/Basi";
+            
+            const curLevel = upgradeLevels.find(l => l.level === state.level);
+            document.getElementById('level-tag').innerText = `Level ${state.level}: ${curLevel.name}`;
+        }
+
+        function renderIntro() {
+            const content = document.getElementById('main-content');
+            let alertBox = "";
+            if (state.spoiledMessage) alertBox += `<div class="mb-2 p-3 bg-red-50 border border-red-200 text-red-600 text-[10px] font-bold rounded-xl">⚠️ Stok basi dibuang!</div>`;
+            if (state.consequenceMsg) alertBox += `<div class="mb-4 p-3 bg-orange-50 border border-orange-200 text-orange-700 text-[10px] font-bold rounded-xl">ℹ️ ${state.consequenceMsg}</div>`;
+            
+            content.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full text-center">
+                    <div class="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
+                        <span class="text-4xl">🍳</span>
+                    </div>
+                    ${alertBox}
+                    <h2 class="text-2xl font-black text-slate-800 mb-2">Pagi yang Berkah!</h2>
+                    <p class="text-slate-500 mb-6 max-w-sm italic">"Beli bahan yang segar-segar ya Mak!"</p>
+                    <button onclick="startMorning()" class="w-full bg-gradient-emak text-white py-4 rounded-2xl font-bold shadow-lg btn-action">Ke Pasar</button>
+                </div>
+            `;
+            state.consequenceMsg = ""; 
+            updateUI();
+        }
+
+        let tempBuy = { beras: 0, ayam: 0, mie: 0, teh: 0, kopi: 0 };
+        function startMorning() {
+            state.spoiledMessage = false;
+            const cond = conditions.find(c => c.name === state.condition) || conditions[0];
+            const content = document.getElementById('main-content');
+            
+            content.innerHTML = `
+                <div class="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-xl">
+                    <p class="text-[10px] font-black text-blue-500 uppercase">Analisis Cuaca</p>
+                    <p class="text-xs text-blue-800 font-semibold">${cond.tip}</p>
+                </div>
+
+                <div class="overflow-y-auto max-h-[250px] pr-2 mb-4 space-y-2">
+                    ${Object.keys(marketItems).map(key => `
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div>
+                                <p class="font-bold text-slate-700 text-sm">${marketItems[key].name}</p>
+                                <p class="text-[10px] text-slate-400">Rp${marketItems[key].price.toLocaleString()}</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button onclick="adjust('${key}', -1)" class="w-7 h-7 bg-white border rounded-lg shadow-sm">-</button>
+                                <span id="val-${key}" class="w-6 text-center font-bold text-sm">0</span>
+                                <button onclick="adjust('${key}', 1)" class="w-7 h-7 bg-white border rounded-lg shadow-sm">+</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="p-3 bg-emerald-50 rounded-xl mb-4 border border-emerald-100">
+                    <div class="flex justify-between text-xs font-bold text-emerald-800">
+                        <span>Total Belanja:</span>
+                        <span id="total-cost">Rp0</span>
+                    </div>
+                </div>
+
+                <button onclick="confirmMorning()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-bold shadow-md btn-action">Buka Warung!</button>
+            `;
+            tempBuy = { beras: 0, ayam: 0, mie: 0, teh: 0, kopi: 0 };
+        }
+
+        function adjust(item, val) {
+            tempBuy[item] = Math.max(0, tempBuy[item] + val);
+            document.getElementById(`val-${item}`).innerText = tempBuy[item];
+            let total = 0;
+            Object.keys(tempBuy).forEach(k => total += tempBuy[k] * marketItems[k].price);
+            document.getElementById('total-cost').innerText = `Rp${total.toLocaleString()}`;
+        }
+
+        function confirmMorning() {
+            let totalCost = 0;
+            Object.keys(tempBuy).forEach(k => totalCost += tempBuy[k] * marketItems[k].price);
+            if (totalCost > state.money) { alert("Duit gak cukup Mak!"); return; }
+            state.lastMorningSpending = totalCost;
+            state.money -= totalCost;
+            state.inventory = { ...tempBuy };
+            updateUI();
+            triggerEvent();
+        }
+
+        function triggerEvent() {
+            const roll = Math.random();
+            const availableEvents = events.filter(e => roll <= e.frequency);
+            if (availableEvents.length === 0) { calculateDailyResults(); return; }
+            
+            const event = availableEvents[Math.floor(Math.random() * availableEvents.length)];
+            state.activeEventId = event.id;
+            const content = document.getElementById('main-content');
+            
+            content.innerHTML = `
+                <div class="event-card p-6 bg-orange-50 rounded-2xl h-full">
+                    <span class="bg-orange-500 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase mb-4 inline-block">Masalah Datang!</span>
+                    <h2 class="text-xl font-black text-orange-900 mb-2">${event.title}</h2>
+                    <p class="text-orange-800 text-sm mb-6 font-semibold">${event.q}</p>
+                    <div class="space-y-2">
+                        ${event.options.map((o) => `
+                            <button onclick="resolveEvent(${o.cost || 0}, ${o.rat || 0}, '${o.action || ''}', '${o.info || ''}')" class="w-full p-4 bg-white border border-orange-200 rounded-xl text-left hover:bg-orange-100 transition-colors">
+                                <p class="text-sm font-bold text-orange-900">${o.t}</p>
+                                <p class="text-[10px] text-orange-600">${o.info || ''}</p>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function resolveEvent(cost, rat, action, info) {
+            state.money -= cost;
+            state.rating = Math.max(0, Math.min(5, state.rating + rat));
+            state.consequenceMsg = info;
+
+            if (action === 'vking') addBadge("🌟", "Viral King", "Review bintang 5 dari vlogger!");
+            if (action === 'steal_chicken') {
+                state.inventory.ayam = Math.max(0, state.inventory.ayam - 1);
+                addBadge("🐈", "Sahabat Kucing", "Sabar walau ayam dicuri.");
+            }
+            calculateDailyResults();
+        }
+
+        function calculateDailyResults() {
+            let baseCustomers = 25 + (state.level * 10);
+            if (state.condition === "Acara Hajatan") baseCustomers *= 2;
+            if (state.condition === "Banjir Sekitar") baseCustomers *= 0.4;
+
+            let ratingImpact = 0.5 + (state.rating / 5);
+            let totalPotential = Math.floor(baseCustomers * ratingImpact);
+            
+            let supplyNasi = Math.min(state.inventory.beras * 8, state.inventory.ayam * 6);
+            let soldNasi = Math.min(Math.floor(totalPotential * 0.5), supplyNasi);
+            let soldMie = Math.min(Math.floor(totalPotential * 0.3), state.inventory.mie);
+            let soldMinum = Math.min(Math.floor(totalPotential * 0.8), (state.inventory.teh + state.inventory.kopi));
+
+            let dailyRev = (soldNasi * state.prices.nasiAyam) + (soldMie * state.prices.mieKuah) + (soldMinum * state.prices.minuman);
+            state.money += dailyRev;
+
+            if (state.lastMorningSpending > 0 && dailyRev >= (state.lastMorningSpending * 2)) addBadge("💰", "Stonks", "Untung 2x lipat!");
+
+            const content = document.getElementById('main-content');
+            content.innerHTML = `
+                <div class="text-center h-full flex flex-col justify-center">
+                    <h2 class="text-2xl font-black text-slate-800 mb-6">Tutup Warung 📋</h2>
+                    <div class="grid grid-cols-3 gap-2 mb-6">
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-100"><p class="text-[8px] font-bold text-slate-400">NASI</p><p class="text-sm font-black">${soldNasi}</p></div>
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-100"><p class="text-[8px] font-bold text-slate-400">MIE</p><p class="text-sm font-black">${soldMie}</p></div>
+                        <div class="bg-slate-50 p-2 rounded-xl border border-slate-100"><p class="text-[8px] font-bold text-slate-400">ES</p><p class="text-sm font-black">${soldMinum}</p></div>
+                    </div>
+                    <div class="bg-emerald-600 text-white p-4 rounded-2xl mb-6"><p class="text-xs font-bold opacity-80 uppercase">Pendapatan</p><p class="text-2xl font-black">Rp${dailyRev.toLocaleString()}</p></div>
+                    <button onclick="showManagement()" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold btn-action">Manajemen</button>
+                </div>
+            `;
+            updateUI();
+        }
+
+        function showManagement() {
+            const nextLvl = upgradeLevels.find(l => l.level === state.level + 1);
+            const content = document.getElementById('main-content');
+            
+            content.innerHTML = `
+                <h2 class="text-xl font-black text-slate-800 mb-4">Upgrade Warung 🛠️</h2>
+                <div class="space-y-4 mb-6">
+                    ${nextLvl ? `
+                        <div class="card p-4 border border-slate-100 bg-slate-50">
+                            <h3 class="font-bold text-emerald-700 text-sm">Target: ${nextLvl.name}</h3>
+                            <p class="text-[10px] text-slate-500 mb-3">${nextLvl.desc}</p>
+                            <button onclick="upgrade(${nextLvl.cost})" class="w-full p-3 rounded-xl font-bold ${state.money >= nextLvl.cost ? 'bg-orange-500 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                                Beli (Rp${nextLvl.cost.toLocaleString()})
+                            </button>
+                        </div>
+                    ` : '<p class="text-emerald-600 font-bold italic">Warung Emak sudah paling Viral!</p>'}
+                </div>
+                <button onclick="nextDayCycle()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-bold">Tidur & Buang Stok</button>
+            `;
+        }
+
+        function upgrade(cost) {
+            if (state.money >= cost) {
+                state.money -= cost;
+                state.level++;
+                state.rating = Math.min(5, state.rating + upgradeLevels.find(l=>l.level===state.level).bonusRat);
+                addBadge("🏗️", "Maju Terus", `Sekarang Level ${state.level}!`);
+                alert("Hore! Warung Emak makin keren!");
+                showManagement();
+                updateUI();
+            }
+        }
+
+        function nextDayCycle() {
+            state.day++;
+            if (state.day === state.nextRatingUpdateDay) {
+                const change = (Math.random() * 0.2 + 0.1);
+                state.rating = Math.max(0, Math.min(5, state.rating + (Math.random() > 0.5 ? change : -change)));
+                state.nextRatingUpdateDay = state.day + (Math.floor(Math.random() * 2) + 2);
+            }
+            const hadStok = Object.values(state.inventory).some(v => v > 0);
+            state.inventory = { beras: 0, ayam: 0, mie: 0, teh: 0, kopi: 0 };
+            state.spoiledMessage = hadStok;
+            state.condition = conditions[Math.floor(Math.random() * conditions.length)].name;
+            renderIntro();
+        }
+
+        window.addEventListener('DOMContentLoaded', renderIntro);
+    </script>
+</body>
+</html>
